@@ -1,4 +1,4 @@
-## Unreleased
+## 3.0
 
 ### Fixed
 
@@ -22,7 +22,7 @@
 - With `usejson false`, records without a parsable time go to the error stream
 - The plugin no longer writes tokens and event bodies to its debug log
 - The default `event_host` is read with `Socket.gethostname`
-- CI runs on Ruby 3.1, 3.2, 3.3 and 3.4
+- Compatible with Ruby 2.6 to 4.0 and Fluentd 1.15.1 to 1.20.1. CI runs on each Ruby version of that range
 
 ### Added
 

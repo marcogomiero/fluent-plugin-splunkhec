@@ -10,6 +10,16 @@ This repository is a fork of [cmeerbeek/fluent-plugin-splunkhec](https://github.
 - yajl-ruby 1.4.3 or later
 - A Splunk HEC token allowed to write to the target index
 
+The test suite passes with these versions. Bundler picks the newest Fluentd that each Ruby supports.
+
+| Ruby | Fluentd |
+| --- | --- |
+| 2.6 | 1.16.10 |
+| 2.7, 3.0 | 1.18.0 |
+| 3.1 | 1.15.1, 1.18.0 |
+| 3.2 | 1.19.4 |
+| 3.3, 3.4, 4.0 | 1.20.1 |
+
 ## Installation
 
 The `fluent-plugin-splunkhec` gem on rubygems.org is built from the original project. To install this fork, build it from source:
@@ -18,7 +28,7 @@ The `fluent-plugin-splunkhec` gem on rubygems.org is built from the original pro
 git clone https://github.com/marcogomiero/fluent-plugin-splunkhec.git
 cd fluent-plugin-splunkhec
 gem build fluent-plugin-splunkhec.gemspec
-fluent-gem install ./fluent-plugin-splunkhec-2.3.gem
+fluent-gem install ./fluent-plugin-splunkhec-3.0.gem
 ```
 
 ## Quick start
