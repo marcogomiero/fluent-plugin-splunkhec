@@ -23,6 +23,7 @@
 - The plugin no longer writes tokens and event bodies to its debug log
 - The default `event_host` is read with `Socket.gethostname`
 - Compatible with Ruby 2.6 to 4.0 and Fluentd 1.15.1 to 1.20.1. CI runs on each Ruby version of that range
+- The CI workflow can be started by hand from the Actions tab
 
 ### Added
 
