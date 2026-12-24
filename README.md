@@ -45,6 +45,76 @@ fluent-gem install ./fluent-plugin-splunkhec-3.0.gem
 </match>
 ```
 
+## Examples
+
+### HTTPS with a file buffer
+
+Batches are compressed and buffered on disk, so they survive a restart. The token is read from the environment. Chunks rejected by the HEC go to `<secondary>`, events the plugin can't process go to `@ERROR`.
+
+```config
+<match app.**>
+  @type splunkhec
+  host splunk.example.com
+  port 8088
+  protocol https
+  ca_file /etc/fluent/ssl/splunk-ca.pem
+  token "#{ENV['SPLUNK_HEC_TOKEN']}"
+  index main
+  send_event_as_json true
+  send_batched_events true
+  gzip true
+  <buffer>
+    @type file
+    path /var/log/fluent/buffer/splunkhec
+    chunk_limit_size 8m
+    total_limit_size 2g
+    flush_interval 5s
+    flush_thread_count 4
+    retry_forever true
+    retry_max_interval 60s
+    overflow_action block
+  </buffer>
+  <secondary>
+    @type secondary_file
+    directory /var/log/fluent/splunkhec-rejected
+  </secondary>
+</match>
+
+<label @ERROR>
+  <match **>
+    @type file
+    path /var/log/fluent/splunkhec-error
+  </match>
+</label>
+```
+
+### Kubernetes
+
+Index and sourcetype come from the Kubernetes metadata of each record. The `record_transformer` filter sets `unknown` when a field is missing. The token must be allowed to write to every resulting index, `k8s_unknown` included.
+
+```config
+<filter kube.**>
+  @type record_transformer
+  enable_ruby true
+  <record>
+    k8s_namespace ${record.dig("kubernetes", "namespace_name") || "unknown"}
+    k8s_container ${record.dig("kubernetes", "container_name") || "unknown"}
+  </record>
+</filter>
+
+<match kube.**>
+  @type splunkhec
+  host splunk.example.com
+  port 8088
+  protocol https
+  token "#{ENV['SPLUNK_HEC_TOKEN']}"
+  index k8s_${record['k8s_namespace']}
+  sourcetype kube:${record['k8s_container']}
+  send_event_as_json true
+  send_batched_events true
+</match>
+```
+
 ## Parameters
 
 | Parameter | Default | Description |

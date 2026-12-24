@@ -30,6 +30,7 @@
 
 - Parameters `delimiter`, `max_batch_bytes`, `open_timeout`, `read_timeout`, `ca_file` and `gzip`
 - Tests for placeholders, encoding, batching, connections and error handling
+- README examples for HTTPS with a file buffer and for Kubernetes
 
 ## 2.3
 
