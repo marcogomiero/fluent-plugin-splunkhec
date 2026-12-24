@@ -6,7 +6,7 @@ This repository is a fork of [cmeerbeek/fluent-plugin-splunkhec](https://github.
 
 ## Requirements
 
-- Fluentd 1.15.1 or later, below 2
+- Fluentd 1.x, from 1.15.1 (tested up to 1.20.1)
 - yajl-ruby 1.4.3 or later
 - A Splunk HEC token allowed to write to the target index
 
