@@ -1,3 +1,34 @@
+## Unreleased
+
+### Fixed
+
+- Duplicated events: the msgpack buffer was never cleared, so each event was stored again with all the previous ones
+- Code execution through `eval` in parameter expansion, including on values read from log records
+- Invalid JSON with quotes, and altered content with backslashes and newlines
+- `sourcetype` placeholders were expanded and then discarded
+- Dynamic tokens were not expanded with batching
+- `tag_parts` split the tag on whitespace
+- Event time lost its milliseconds
+- A non-JSON error response raised a parse error that hid the HTTP status
+
+### Changed
+
+- Placeholders are limited to `${tag}`, `${tag_parts[N]}`, `${record['key']}` (also nested) and `${time}`. Other expressions are a configuration error
+- `${tag_parts[0]}` is the first part of the tag. It used to be the whole tag, which is now `${tag}`
+- Batched events are grouped by token and split by size, and no request is sent for an empty batch
+- One HTTP connection is reused for all requests of a chunk, and a request is sent again if the server has closed it
+- HTTP 400 and 413 are not retried: without batching the rejected event goes to the error stream, with batching the chunk is unrecoverable
+- Invalid UTF-8 bytes are replaced with U+FFFD
+- With `usejson false`, records without a parsable time go to the error stream
+- The plugin no longer writes tokens and event bodies to its debug log
+- The default `event_host` is read with `Socket.gethostname`
+- CI runs on Ruby 3.1, 3.2, 3.3 and 3.4
+
+### Added
+
+- Parameters `delimiter`, `max_batch_bytes`, `open_timeout`, `read_timeout`, `ca_file` and `gzip`
+- Tests for placeholders, encoding, batching, connections and error handling
+
 ## 2.3
 
 Updated dependencies to solve security issues

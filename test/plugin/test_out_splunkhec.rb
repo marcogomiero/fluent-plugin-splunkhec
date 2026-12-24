@@ -149,7 +149,7 @@ class SplunkHECOutputTest < Test::Unit::TestCase
     record1 = {'message' => 'data'}
     record2 = {'message' => 'more data'}
 
-    splunk_request = stub_request(:post, SPLUNK_URL).with(body: /\"event\" :#{record1.to_json}.*\"event\" :#{record2.to_json}/m)
+    splunk_request = stub_request(:post, SPLUNK_URL).with(body: /"event":#{record1.to_json}.*"event":#{record2.to_json}/m)
 
     d = create_driver_splunkhec(CONFIG + %[
       send_event_as_json true

@@ -1,89 +1,125 @@
-# fluent-plugin-splunkhec, a plugin for [Fluentd](http://fluentd.org)
+# fluent-plugin-splunkhec
 
-## Overview
+[Fluentd](https://www.fluentd.org) output plugin that sends events to the Splunk HTTP Event Collector (HEC).
 
-***Splunk HTTP Event Collector*** output plugin.
+This repository is a fork of [cmeerbeek/fluent-plugin-splunkhec](https://github.com/cmeerbeek/fluent-plugin-splunkhec) by Coen Meerbeek.
 
-Output data from any Fluent input plugin to the Splunk HTTP Event Collector (Splunk HEC).
+## Requirements
 
-The Splunk HEC is running on a Heavy Forwarder or single instance. More info about the Splunk HEC architecture in a distributed environment can be found in the Splunk [Docs](http://dev.splunk.com/view/event-collector/SP-CAAAE73)
+- Fluentd 1.15.1 or later, below 2
+- yajl-ruby 1.4.3 or later
+- A Splunk HEC token allowed to write to the target index
 
-## Configuration
+## Installation
+
+The `fluent-plugin-splunkhec` gem on rubygems.org is built from the original project. To install this fork, build it from source:
+
+```bash
+git clone https://github.com/marcogomiero/fluent-plugin-splunkhec.git
+cd fluent-plugin-splunkhec
+gem build fluent-plugin-splunkhec.gemspec
+fluent-gem install ./fluent-plugin-splunkhec-2.3.gem
+```
+
+## Quick start
 
 ```config
-<match splunkhec>
-    @type splunkhec
-    host splunk.bluefactory.nl
-    protocol https #optional
-    port 8080 #optional
-    token BAB747F3-744E-41BA
-    index main #optional
-    event_host fluentdhost #optional
-    source fluentd #optional
-    sourcetype data:type #optional
-    usejson true #optional defaults to true
-    send_event_as_json true #optional
-    send_batched_events false #optional
+<match app.**>
+  @type splunkhec
+  host splunk.example.com
+  port 8088
+  protocol https
+  token 00000000-0000-0000-0000-000000000000
+  index main
+  send_batched_events true
 </match>
 ```
 
-## config: host
+## Parameters
 
-The host where the Splunk HEC is listening (Heavy Forwarder or Single Instance).
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `host` | `localhost` | Host of the HEC (heavy forwarder, single instance or load balancer) |
+| `port` | `8088` | HEC port |
+| `protocol` | `http` | `http` or `https`. With `https` the server certificate is verified |
+| `token` | required | HEC token. Placeholders allowed |
+| `index` | `main` | Splunk index. Placeholders allowed |
+| `sourcetype` | `tag` | Splunk sourcetype. `tag` means the event tag. Placeholders allowed |
+| `source` | `fluentd` | Splunk source, used as written |
+| `event_host` | local hostname | Splunk host field, `unknown` if the hostname can't be read. Placeholders allowed |
+| `send_event_as_json` | `false` | `false` sends the record as a JSON string, `true` sends it as a JSON object |
+| `usejson` | `true` | Set to `false` to take time and text from the record, see [Raw mode](#raw-mode) |
+| `send_batched_events` | `false` | Send several events per request |
+| `max_batch_bytes` | `1000000` | Maximum size of a batched request body, before compression |
+| `delimiter` | `.` | Separator used to split the tag for `${tag_parts[N]}` |
+| `open_timeout` | `60` | Seconds to wait for the connection to open |
+| `read_timeout` | `60` | Seconds to wait for the response |
+| `ca_file` | not set | CA certificate file used to verify the HEC certificate |
+| `gzip` | `false` | Compress request bodies and set `Content-Encoding: gzip` |
 
-## config: protocol
+The `<buffer>` section takes the standard Fluentd buffer parameters. The default buffer type is `memory`.
 
-The protocol on which the Splunk HEC is listening. If you are going to use HTTPS make sure you use a signed certificate. Weak certificates are a work in progress.
+## Placeholders
 
-## config: port
+`index`, `sourcetype`, `event_host` and `token` accept these placeholders:
 
-The port on which the Splunk HEC is listening.
+| Placeholder | Value |
+| --- | --- |
+| `${tag}` | The event tag |
+| `${tag_parts[N]}` | Part N of the tag split by `delimiter`, starting at 0. A negative N counts from the end |
+| `${record['key']}` | A field of the record |
+| `${record["a"]["b"]}` | A nested field of the record |
+| `${time}` | The event time in epoch seconds, as an integer |
 
-## config: token
+A value can hold text and several placeholders. With the tag `kube.payments`:
 
-Every Splunk HEC requires a token to recieve data. You must configure this insite Splunk [Splunk HEC docs](http://docs.splunk.com/Documentation/Splunk/latest/Data/UsetheHTTPEventCollector).
-Put the token here.
+```config
+index k8s_${tag_parts[1]}                                  # k8s_payments
+sourcetype ${record["kubernetes"]["container_name"]}:log
+```
 
-## config: index
+Any other `${...}` expression is a configuration error. Substituted values are not expanded again. When a placeholder points to a missing field or tag part, that event goes to the `@ERROR` label and the other events are sent.
 
-The index on the Splunk side to store the data in. Please be aware that the Splunk HTTP Event Collector you've created has the permissions to write to this index. If you don't specify this the plug-in will use "main".
+## Batching
 
-## config: event_host
+With `send_batched_events true` the events of a chunk are grouped by token and sent with one request per group. A group larger than `max_batch_bytes` is split, and a single event larger than the limit is sent on its own. Keep the value within the `max_content_length` setting of the HEC.
 
-Specify the host-field for the event data in Splunk. If you don't specify this the plug-in will try to read the hostname running FluentD.
+All requests of a chunk use the same HTTP connection. If the server has closed it, the request is sent again on a new one.
 
-## config: source
+## Event format
 
-Specify the source-field for the event data in Splunk. If you don't specify this the plug-in will use "fluentd".
+Event time is sent with millisecond precision: an integer when the millisecond part is 0, otherwise a number with up to three decimals. Invalid UTF-8 bytes are replaced with U+FFFD.
 
-## config: sourcetype
+### Raw mode
 
-Specify the sourcetype-field for the event data in Splunk. If you don't specify this the plug-in will use the tag from the FluentD input plug-in.
+With `usejson false` the record needs a parsable `time` field. The event is the record time followed by the `message` field, and the Splunk timestamp is taken from `time`, in milliseconds. Records without a parsable time go to the `@ERROR` label.
 
-## config: send_event_as_json
+## Error handling
 
-Specify if an event should be sent as json rather than as a string. Can be 'true' or 'false'. If you don't specify then this will be 'false'.
+| Response | `send_batched_events false` | `send_batched_events true` |
+| --- | --- | --- |
+| 200 | Success | Success |
+| 400, 413 | The event goes to the `@ERROR` label, the other events are sent | The chunk goes to `<secondary>` or the backup directory, without retries |
+| Other status or network error | The chunk is retried as set in `<buffer>` | The chunk is retried as set in `<buffer>` |
 
-## config: usejson
+Events sent to `@ERROR` can be kept like this:
 
-Specify the event type as JSON (true|default) or raw (false) for sending Log4J messages so Splunk so it can parse the time field it self based on the format 'time' regex match found in the source, uses millisecond precision.
+```config
+<label @ERROR>
+  <match **>
+    @type file
+    path /var/log/fluent/splunkhec-error
+  </match>
+</label>
+```
 
-## config: send_batched_events
+## Development
 
-Specify that all events in a FluentD chunk should be sent in batch to Splunk. Defaults to 'false' which sends one event at a time. Batching events will reduce the load on the Splunk HEC. Max chunk size is controlled by config parameter 'buffer_chunk_limit' and should be matched by the Splunk limit 'max_content_length'. Please see this [blog post](https://www.splunk.com/blog/2016/08/12/handling-http-event-collector-hec-content-length-too-large-errors-without-pulling-your-hair-out.html) for details.
+```bash
+bundle install
+bundle exec rake test
+```
 
-## Contributing
+## License
 
-1. Fork it
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Added some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create new Pull Request
-
-## TODO
-
-* Add support for SSL verification.
- 
-## Copyright
-
-Copyright (c) 2021 [LICENSE](LICENSE) for details.
+[MIT](LICENSE), copyright (c) Coen Meerbeek.
